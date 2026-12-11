@@ -1,7 +1,7 @@
   {
   "group_name": "MaxSoTrueDame",
   "members": [
-    {"name": "Nguyễn Tài Minh Huy", "student_id": "2A202693828", "role": "Team Lead - Infra, Data & Probe (CP1 & CP2)"},
+    {"name": "Nguyễn Tài Minh Huy", "student_id": "2A202603828", "role": "Team Lead - Infra, Data & Probe (CP1 & CP2)"},
     {"name": "Ngô Chí Vĩnh", "student_id": "2A202603724", "role": "Sweep & Core Pipeline Lead (CP3 & CP4)"},
     {"name": "Phạm Lê Chuẩn", "student_id": "2A202603784", "role": "Stress Test & QA Lead (CP5 & CP6)"}
   ]
