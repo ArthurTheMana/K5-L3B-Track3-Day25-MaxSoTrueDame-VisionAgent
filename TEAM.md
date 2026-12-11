@@ -25,7 +25,7 @@ INDIVIDUAL — mỗi thành viên tự khai đóng góp và điều đã học.
 Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành họ tên không dấu và MSSV của mình, rồi **tự** điền.
 
 
-## NguyenTaiMinhHuy-MSSV
+## NguyenTaiMinhHuy-2A202603828
 
 - **Vai trò:** Team Lead - Infra, Data & Probe (CP1 & CP2).
 
