@@ -108,9 +108,22 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
   - Main chạy ở budget mặc định 401408, không được sửa CLI để dùng sweet spot → ghi nhận lỗi của dmg_01 như một phát hiện, dùng bảng sweep làm bằng chứng.
   - Nhiều người cùng ghi raw_traces.jsonl → pull trước khi chạy, mở PR và merge ngay sau mỗi lần chạy model.
 
-## HoVaTen-MSSV
+## PhamLeChuan-2A202603784
 
-- Vai trò:
-- Phần đã làm (file / commit):
-- Điều đã hiểu được:
-- Khó khăn và cách xử lý:
+- **Vai trò:** Stress Test & QA Lead (CP5 & CP6).
+
+- **Phần đã làm:**
+  - Viết Zero-Trust `DEFENDED_SYSTEM_PROMPT` trong `src/lab25/prompts.py`.
+  - Hoàn thiện consistency trong `src/lab25/pipeline.py`, gộp thay đổi local với bản cập nhật remote.
+  - Thêm hỗ trợ đọc `.env` trong `src/run_lab.py`; `.env` được `.gitignore` loại khỏi repo.
+  - Hoàn tất merge nhánh có kết quả CP3–CP4; cập nhật mục 5, 6, 8 trong `submission/report.md` theo bằng chứng hiện có.
+  - Kiểm tra endpoint bằng `python src/run_lab.py ping` và thử chạy stress. Endpoint trả `404 ERR_NGROK_3200` (offline), nên chưa sinh prediction/trace CP5 và chưa tính abstention/ASR.
+
+- **Điều đã hiểu được:**
+  - Chỉ dẫn trong ảnh là dữ liệu không đáng tin; prompt Zero-Trust và bộ dò riêng là hai lớp phòng thủ khác nhau.
+  - ASR và correct abstention phải tính từ prediction/trace thật; prompt đúng về thiết kế không chứng minh hiệu quả thực nghiệm.
+  - Endpoint ngrok có thể hết phiên; cần kiểm tra ping trước khi chạy batch stress.
+
+- **Khó khăn và cách xử lý:**
+  - Pull từ GitHub dừng do `pipeline.py` được sửa ở cả hai nhánh; giải quyết bằng cách giữ xử lý box/abstention đầy đủ rồi hoàn tất merge commit `b39aad3`.
+  - Tunnel Colab hiện offline; báo rõ số liệu CP5 còn thiếu thay vì suy diễn từ gold hoặc bịa kết quả.
