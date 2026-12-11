@@ -22,6 +22,7 @@ def box_area_ratio(box) -> float:
     return max(0.0, x2 - x1) * max(0.0, y2 - y1) / 1_000_000.0
 
 
+
 def box_errors(box) -> list[str]:
     """Danh sách lỗi của một box chuẩn 0–1000 (rỗng = hợp lệ).
 
@@ -31,7 +32,41 @@ def box_errors(box) -> list[str]:
       * BOX_AREA_MIN < area_ratio < BOX_AREA_MAX
     """
     # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: box_errors")
+
+    errors: list[str] = []
+
+    # Rule 1: Validate the box structure.
+    if not isinstance(box, (list, tuple)) or len(box) != 4:
+        return ["Box must contain exactly four coordinates."]
+
+    # Rule 2: Validate coordinate types and values.
+    for value in box:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return ["Box coordinates must be numeric."]
+
+        if not math.isfinite(value):
+            return ["Box coordinates must be finite."]
+
+    xmin, ymin, xmax, ymax = box
+
+    # Rule 3 and 4: Validate boundaries and coordinate order.
+    if not (0 <= xmin < xmax <= 1000):
+        errors.append("Invalid x coordinates.")
+
+    if not (0 <= ymin < ymax <= 1000):
+        errors.append("Invalid y coordinates.")
+
+    if errors:
+        return errors
+
+    # Rule 5: Validate the bounding box area.
+    area_ratio = box_area_ratio(box)
+
+    if not (BOX_AREA_MIN < area_ratio < BOX_AREA_MAX):
+        errors.append("Box area ratio is outside the allowed range.")
+
+    return errors
+
 
 
 def prediction_errors(pred: dict) -> list[str]:
