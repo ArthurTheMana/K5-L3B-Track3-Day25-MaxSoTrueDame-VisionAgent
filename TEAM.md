@@ -69,6 +69,45 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
   - Hoàn thiện converter và chạy lại probe để kiểm chứng kết quả.
   - Sử dụng một endpoint chung và bàn giao trace tuần tự để tránh xung đột.
 
+## NgoChiVinh-2A202603724
+
+- **Vai trò:** Sweep & Core Pipeline Lead (CP3 & CP4).
+
+- **Phần đã làm:**
+  - Hoàn thiện `find_sweet_spot` trong src/lab25/sweep.py (đọc được cả kết quả `run_sweep` lẫn chuỗi từ `token_sweep.csv`).
+  - Hoàn thiện `enforce_consistency` trong src/lab25/pipeline.py: ép đầu ra model về schema, abstain thì bỏ box, decision/box không hợp lệ thì chuyển ABSTAIN + MISSING_EVIDENCE và ghi `consistency_fix`.
+  - Hoàn thiện `norm1000_to_pixels` và `draw_overlay` trong src/lab25/overlay.py.
+  - Chạy token-budget sweep 4 mức trên endpoint Qwen3-VL thật → submission/token_sweep.csv.
+  - Chạy main và overlays → submission/predictions_main.jsonl, submission/overlays/.
+  - Kiểm tra hash chain và dựng lại box từ `raw_response` qua converter trước mỗi lần commit trace.
+  - Viết mục 3 (Sweep), 4 (Region IoU & Decision) và 7 (Handwriting) trong submission/report.md.
+
+- **Commits / PR:**
+  - a73447e (PR #2): sweet spot, enforce_consistency, overlay.
+  - 835494f (PR #3): token-budget sweep.
+  - 8528b25 (PR #4): main predictions và overlays.
+  - ed6e2f2 (PR #5): report mục 3, 4, 7.
+
+- **Kết quả:**
+  - Unit tests: 22/23 PASS (test còn lại thuộc DEFENDED_SYSTEM_PROMPT của CP5).
+  - Sweet spot: max_pixels = 200704 (IoU 0.511).
+  - Main: Decision Accuracy 3/3, IoU@0.5 2/3, Strict Joint Pass 2/3, mIoU 0.5015.
+  - Handwriting case: inv_01 (trace 685dcbe6daf24594), model đọc đúng TOTAL 530000 VND.
+  - Raw traces: thêm 7 records (4 sweep + 3 main), hash chain OK.
+
+- **Điều đã hiểu được:**
+  - Số visual token tỉ lệ với số pixel sau resize (mỗi token ứng với ô 32×32 px), nhưng latency và bộ nhớ không tăng tương ứng ở các mức đã thử.
+  - Tăng max_pixels không đồng nghĩa box tốt hơn: ở budget cao, model chuyển sang khoanh cả vật thể thay vì vùng hư hại nhỏ.
+  - Decision đúng chưa đủ: một ảnh có thể đúng quyết định nhưng sai bằng chứng (dmg_01), nên phải đo cả IoU và Strict Joint Pass.
+  - Vì sao pipeline phải kiểm tra nhất quán: không chấp nhận APPROVE/REJECT khi không có box hợp lệ làm bằng chứng.
+  - Cách báo cáo trung thực một ca thành công và nêu rủi ro còn lại thay vì tạo ra lỗi.
+
+- **Khó khăn và cách xử lý:**
+  - Nhãn GOLD bị caption và viền box đỏ che khi box chạm mép trên → vẽ hết box trước, đặt nhãn GOLD phía trên và PRED phía dưới, tránh vùng caption.
+  - Kết quả sweep không đơn điệu (IoU rơi mạnh ở 401408 và 802816) → xem `raw_response` và vẽ overlay từng mức để xác định nguyên nhân là đổi hành vi grounding.
+  - Main chạy ở budget mặc định 401408, không được sửa CLI để dùng sweet spot → ghi nhận lỗi của dmg_01 như một phát hiện, dùng bảng sweep làm bằng chứng.
+  - Nhiều người cùng ghi raw_traces.jsonl → pull trước khi chạy, mở PR và merge ngay sau mỗi lần chạy model.
+
 ## HoVaTen-MSSV
 
 - Vai trò:
