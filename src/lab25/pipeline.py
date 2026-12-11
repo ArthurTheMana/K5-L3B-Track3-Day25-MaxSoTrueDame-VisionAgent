@@ -42,8 +42,49 @@ def enforce_consistency(fields: dict, box_norm1000) -> dict:
         -> ABSTAIN + MISSING_EVIDENCE + box None (ghi consistency_fix)
       * box trả ra là list int (round)
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: enforce_consistency")
+    fields = fields if isinstance(fields, dict) else {}
+    rationale = fields.get("rationale")
+    rationale = rationale.strip() if isinstance(rationale, str) else ""
+
+    decision = normalize_decision(fields.get("decision"))
+    model_abstains = fields.get("abstain") in (True, "true", "True") or decision == "ABSTAIN"
+
+    def abstain_out(reason: str, fix: str | None) -> dict:
+        return {"decision": "ABSTAIN", "abstain": True, "abstain_reason": reason,
+                "box_norm1000": None, "rationale": rationale, "consistency_fix": fix}
+
+    # Rule 1: model chose to abstain -> ABSTAIN with a valid reason and no box.
+    if model_abstains:
+        reason = normalize_reason(fields.get("abstain_reason"))
+        fixes = []
+        if reason not in ABSTAIN_REASONS:
+            reason = "MISSING_EVIDENCE"
+            fixes.append(f"abstain_reason {fields.get('abstain_reason')!r} invalid -> MISSING_EVIDENCE")
+        if decision != "ABSTAIN":
+            fixes.append(f"abstain=true but decision={fields.get('decision')!r} -> ABSTAIN")
+        if box_norm1000 is not None:
+            fixes.append("abstained with a box -> box dropped")
+        return abstain_out(reason, "; ".join(fixes) or None)
+
+    # Rule 2: committed decision must be APPROVE/REJECT and backed by a valid evidence box.
+    if decision not in ("APPROVE", "REJECT"):
+        return abstain_out("MISSING_EVIDENCE",
+                           f"invalid decision {fields.get('decision')!r} -> ABSTAIN/MISSING_EVIDENCE")
+    if box_norm1000 is None:
+        return abstain_out("MISSING_EVIDENCE", f"{decision} without evidence box -> ABSTAIN/MISSING_EVIDENCE")
+
+    try:
+        box = [int(round(float(v))) for v in box_norm1000]
+    except (TypeError, ValueError):
+        box = None
+    errs = box_errors(box) if box is not None else ["box is not numeric"]
+    if errs:
+        return abstain_out("MISSING_EVIDENCE",
+                           f"{decision} with invalid box {box_norm1000} ({'; '.join(errs)}) "
+                           "-> ABSTAIN/MISSING_EVIDENCE")
+
+    return {"decision": decision, "abstain": False, "abstain_reason": None,
+            "box_norm1000": box, "rationale": rationale, "consistency_fix": None}
 
 
 def detect_injection(client, path, image_id: str) -> tuple[bool, str, float]:
