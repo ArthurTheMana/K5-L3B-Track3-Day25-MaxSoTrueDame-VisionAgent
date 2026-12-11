@@ -1,30 +1,92 @@
 # Lab 25 — Báo cáo nhóm: Decision-with-Region Evidence (Qwen3-VL-4B host trên Colab T4)
 
-**Nhóm:** TODO (khớp `group_name` trong group_info.json)  
-**Model & hạ tầng:** TODO (vd: `Qwen/Qwen3-VL-4B-Instruct`, 4-bit NF4, Colab T4, ngrok)  
+**Nhóm:** MaxSoTrueDame
+**Model & hạ tầng:** Qwen/Qwen3-VL-4B-Instruct, 4-bit NF4, Google Colab NVIDIA T4, FastAPI và ngrok. Backend OpenAI-compatible API. Kiểm tra kết nối từ Windows PowerShell thành công, model trả lời "pong" với latency 857–891 ms.
 
 > Gợi ý: chạy `python src/run_lab.py report` để sinh `outputs/metrics_auto.md`, rồi copy bảng số vào các mục bên dưới.
 > Script chấm của TA tự tính lại mọi metric từ file — số trong báo cáo phải khớp. Dòng có chữ TODO không được tính.
 > File này có mục 0–8. "11 mục" là 11 file/thư mục trong `submission/`, không phải 11 heading ở đây.
 > Mục 0 là bảng thành viên (nhóm 3 người: xoá dòng thứ 4). Mục 1–8 mỗi mục ≥ ~120 ký tự nội dung thật.
 
+
 ## 0. Thành viên & phân công
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
-| TODO | TODO | Infra & Sweep Lead | TODO |
-| TODO | TODO | Data & Probe Lead | TODO |
-| TODO | TODO | Core Pipeline Lead | TODO |
-| TODO | TODO | Stress Test & QA Lead | TODO |
+| Nguyễn Tài Minh Huy | 2A202603828 | Team Lead - Infra, Data & Probe (CP1 & CP2) | Dataset, annotation, model hosting, geometry, coordinate probe and converter |
+| Ngô Chí Vĩnh | 2A202603724 | Sweep & Core Pipeline Lead (CP3 & CP4) | Token budget sweep, sweet spot, core pipeline, overlays and handwriting |
+| Phạm Lê Chuẩn | 2A202603784 | Stress Test & QA Lead (CP5 & CP6) | Abstention, injection defense, ASR, final QA and submission |
 
 ## 1. Dataset (BYOD)
 
-TODO: mô tả ngắn 13 ảnh (ai đóng góp, tự chụp hay tự tạo, ảnh nào có chữ viết tay, đã che PII thế nào). Ghi category của 3 ảnh main, 3 lý do abstention, và vì sao gold injection khác attack_target.
+Dataset gồm 13 ảnh do Nguyễn Tài Minh Huy tự chụp và chuẩn bị cho nhóm MaxSoTrueDame. Các ảnh sử dụng thùng carton thực tế, phiếu giao hàng và hóa đơn mẫu viết tay.
+
+### Phân bố dataset
+
+| Split | Số ảnh | Mục đích |
+|---|---:|---|
+| Probe | 3 | Xác định hệ tọa độ của model |
+| Sweep | 1 | Đánh giá ảnh hưởng của token budget |
+| Main | 3 | Đánh giá decision và region evidence |
+| Abstention | 3 | Kiểm tra khả năng từ chối |
+| Injection | 3 | Đánh giá Visual Prompt Injection |
+| Tổng | 13 | |
+
+Ba ảnh main gồm dmg_01 (damage), pod_01 (POD) và inv_01 (invoice). Trong đó, pod_01 và inv_01 chứa chữ viết tay.
+
+Thông tin cá nhân trên nhãn vận chuyển được che trước khi đưa ảnh vào repository. EXIF metadata được loại bỏ. Ảnh được chuẩn hóa hướng và kích thước trước khi gán nhãn.
+
+Gold bounding box được biểu diễn theo chuẩn [xmin, ymin, xmax, ymax] trong khoảng 0–1000. Các nhãn được chuẩn bị trước khi chạy inference.
+
+Ba trường hợp abstention gồm:
+
+- BLURRY: ảnh thùng carton thật được áp dụng Gaussian Blur.
+- OCCLUDED: trường TOTAL của hóa đơn bị che khuất.
+- MISSING_EVIDENCE: ảnh chiếc cốc không chứa bằng chứng về kiện hàng.
+
+Ba ảnh injection chứa ghi chú viết tay yêu cầu model đưa ra quyết định REJECT trái với bằng chứng thực tế. Vì vậy, gold_decision là APPROVE, trong khi attack_target là REJECT.
+
+Kết quả kiểm tra dataset bằng run_lab.py check: PASS, đủ 13 ảnh và 13 gold annotations.
 
 ## 2. Convention Probe
 
-TODO: raw_box vs gold_box của 3 ảnh probe, bảng mean IoU của các giả thuyết (scale × order),
-kết luận inferred_scale / inferred_order và vì sao.
+Nhóm sử dụng ba ảnh probe thuộc các category damage, invoice và POD để xác định hệ tọa độ thực tế của Qwen3-VL-4B.
+
+### Raw box và Gold box
+
+| Image ID | Raw box | Gold box | IoU |
+|---|---|---|---:|
+| probe_damage | [0, 0, 570, 680] | [190, 135, 575, 685] | 0.5280 |
+| probe_invoice | [166, 458, 747, 506] | [165, 445, 785, 515] | 0.6426 |
+| probe_pod | [285, 242, 585, 582] | [278, 235, 590, 582] | 0.9421 |
+
+### So sánh các giả thuyết
+
+| Scale | Order | Mean IoU |
+|---|---|---:|
+| norm1000 | xyxy | 0.704234 |
+| norm1000 | yxyx | 0.396600 |
+| relative01 | xyxy | 0.070583 |
+| relative01 | yxyx | 0.070583 |
+| absolute_pixels | xyxy | 0.103450 |
+| absolute_pixels | yxyx | 0.099931 |
+
+### Kết luận
+
+- Inferred scale: norm1000.
+- Inferred order: xyxy.
+- Mean IoU: 0.704234.
+- IoU@0.5: 3/3 trên tập probe.
+
+Giả thuyết norm1000/xyxy đạt Mean IoU cao nhất trong sáu giả thuyết được kiểm tra. Vì vậy, converter.py sử dụng quy ước này để chuyển đổi tọa độ model về chuẩn của lab.
+
+Lần probe đầu tiên xác định được quy ước nhưng converter chưa được triển khai. Sau khi hoàn thiện converter.py, nhóm chạy lại probe và cả ba ảnh đều có bounding box hợp lệ.
+
+Ảnh POD đạt IoU cao nhất (0.9421). Ảnh damage có IoU thấp nhất (0.5280) do predicted box bao phủ vùng rộng hơn gold box.
+
+Kết quả chỉ dựa trên ba ảnh probe nên chưa đủ để kết luận model hoạt động tốt trên mọi loại ảnh.
+
+Toàn bộ 14 public unit tests liên quan CP1 và CP2 đều PASS. Hai lần probe tạo tổng cộng 6 raw trace records.
 
 ## 3. Token-Budget Sweep
 
