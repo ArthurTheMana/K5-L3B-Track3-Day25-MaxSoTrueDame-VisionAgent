@@ -69,6 +69,17 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
   - Hoàn thiện converter và chạy lại probe để kiểm chứng kết quả.
   - Sử dụng một endpoint chung và bàn giao trace tuần tự để tránh xung đột.
 
+  ### Đóng góp bổ sung – Bonus
+
+- Hoàn thiện 10 hàm Bonus và kiểm thử.
+- Thực hiện 5 bài Bonus: BA, BE, BF, B4 và BC.
+- Thu thập 43 Bonus Trace Records từ endpoint thật.
+- Kiểm tra Hash Chain của Bonus.
+- Đánh giá thủ công 6 ảnh Blur/Occlusion.
+- Hoàn thiện báo cáo và bằng chứng trong bonus/.
+- Giữ nguyên kết quả chính CP1–CP6.
+- Điểm Bonus đề nghị: +5.
+
 ## NgoChiVinh-2A202603724
 
 - **Vai trò:** Sweep & Core Pipeline Lead (CP3 & CP4).

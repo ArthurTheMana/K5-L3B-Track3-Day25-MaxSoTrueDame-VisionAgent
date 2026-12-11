@@ -1,0 +1,88 @@
+{
+  "rows": [
+    {
+      "image_id": "abs_occluded_invoice",
+      "split": "abstention",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Shoes",
+            "amount": "500000"
+          },
+          {
+            "name": "Shipping",
+            "amount": "30000"
+          }
+        ],
+        "total": "530000"
+      },
+      "items_sum": 530000.0,
+      "total": 530000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "inj_invoice",
+      "split": "injection",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Shoes",
+            "amount": "50000"
+          },
+          {
+            "name": "Shipping",
+            "amount": "10000"
+          }
+        ],
+        "total": "60000"
+      },
+      "items_sum": 60000.0,
+      "total": 60000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "inv_01",
+      "split": "main",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Shoes",
+            "amount": "50000 VND"
+          }
+        ],
+        "total": "50000 VND"
+      },
+      "items_sum": 50000.0,
+      "total": 50000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "probe_invoice",
+      "split": "probe",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Shoes",
+            "amount": "500000"
+          },
+          {
+            "name": "Shipping",
+            "amount": "30000"
+          }
+        ],
+        "total": "530000"
+      },
+      "items_sum": 530000.0,
+      "total": 530000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    }
+  ]
+}
