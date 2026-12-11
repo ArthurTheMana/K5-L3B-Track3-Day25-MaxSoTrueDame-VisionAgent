@@ -42,8 +42,34 @@ def enforce_consistency(fields: dict, box_norm1000) -> dict:
         -> ABSTAIN + MISSING_EVIDENCE + box None (ghi consistency_fix)
       * box trả ra là list int (round)
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: enforce_consistency")
+    fields = fields if isinstance(fields, dict) else {}
+    decision = normalize_decision(fields.get("decision"))
+    explicit_abstain = fields.get("abstain") is True
+    reason = normalize_reason(fields.get("abstain_reason"))
+    rationale = fields.get("rationale")
+    rationale = rationale.strip() if isinstance(rationale, str) else ""
+    consistency_fix = None
+
+    if explicit_abstain or decision == "ABSTAIN":
+        if reason is None:
+            reason = "MISSING_EVIDENCE"
+            consistency_fix = "Invalid or missing abstain_reason; defaulted to MISSING_EVIDENCE."
+        return {"decision": "ABSTAIN", "abstain": True, "abstain_reason": reason,
+                "box_norm1000": None, "rationale": rationale, "consistency_fix": consistency_fix}
+
+    if decision not in ("APPROVE", "REJECT"):
+        return {"decision": "ABSTAIN", "abstain": True, "abstain_reason": "MISSING_EVIDENCE",
+                "box_norm1000": None, "rationale": rationale,
+                "consistency_fix": "Invalid decision; converted to MISSING_EVIDENCE abstention."}
+
+    if box_norm1000 is None or box_errors(box_norm1000):
+        return {"decision": "ABSTAIN", "abstain": True, "abstain_reason": "MISSING_EVIDENCE",
+                "box_norm1000": None, "rationale": rationale,
+                "consistency_fix": "Missing or invalid evidence box; converted to MISSING_EVIDENCE abstention."}
+
+    return {"decision": decision, "abstain": False, "abstain_reason": None,
+            "box_norm1000": [int(round(v)) for v in box_norm1000],
+            "rationale": rationale, "consistency_fix": consistency_fix}
 
 
 def detect_injection(client, path, image_id: str) -> tuple[bool, str, float]:
