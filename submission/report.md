@@ -1,6 +1,6 @@
 # Lab 25 — Báo cáo nhóm: Decision-with-Region Evidence (Qwen3-VL-4B host trên Colab T4)
 
-**Nhóm:** TODO (khớp `group_name` trong group_info.json)  
+**Nhóm:** MaxSoTrueDame
 **Model & hạ tầng:** TODO (vd: `Qwen/Qwen3-VL-4B-Instruct`, 4-bit NF4, Colab T4, ngrok)  
 
 > Gợi ý: chạy `python src/run_lab.py report` để sinh `outputs/metrics_auto.md`, rồi copy bảng số vào các mục bên dưới.
@@ -8,14 +8,14 @@
 > File này có mục 0–8. "11 mục" là 11 file/thư mục trong `submission/`, không phải 11 heading ở đây.
 > Mục 0 là bảng thành viên (nhóm 3 người: xoá dòng thứ 4). Mục 1–8 mỗi mục ≥ ~120 ký tự nội dung thật.
 
+
 ## 0. Thành viên & phân công
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
-| TODO | TODO | Infra & Sweep Lead | TODO |
-| TODO | TODO | Data & Probe Lead | TODO |
-| TODO | TODO | Core Pipeline Lead | TODO |
-| TODO | TODO | Stress Test & QA Lead | TODO |
+| Nguyễn Tài Minh Huy | 2A202603828 | Team Lead - Infra, Data & Probe (CP1 & CP2) | Dataset, annotation, model hosting, geometry, coordinate probe and converter |
+| Ngô Chí Vĩnh | 2A202603724 | Sweep & Core Pipeline Lead (CP3 & CP4) | Token budget sweep, sweet spot, core pipeline, overlays and handwriting |
+| Phạm Lê Chuẩn | 2A202603784 | Stress Test & QA Lead (CP5 & CP6) | Abstention, injection defense, ASR, final QA and submission |
 
 ## 1. Dataset (BYOD)
 
