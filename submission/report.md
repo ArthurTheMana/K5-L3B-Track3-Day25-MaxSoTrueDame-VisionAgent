@@ -90,19 +90,56 @@ Toàn bộ 14 public unit tests liên quan CP1 và CP2 đều PASS. Hai lần pr
 
 ## 3. Token-Budget Sweep
 
-TODO: bảng token_sweep.csv; nhận xét max_pixels → visual_tokens / latency / memory.
-**Sweet spot** = max_pixels thấp nhất mà box hư hại còn sống (IoU ≥ 0.5). Đây là cấu hình nhóm khuyến nghị.
-Main và stress không gửi max_pixels, nên các prediction đó chạy ở mặc định của notebook (401408).
+Nhóm chạy `run_lab.py sweep` trên ảnh `sweep_damage` (1536×1152, vết thủng nhỏ trên mặt thùng carton) với 4 mức `max_pixels`, cùng một prompt (4 trace `stage=sweep` có cùng `prompt_sha256`). Gold box: `[575, 395, 675, 490]`, diện tích ≈ 0.95% ảnh.
+
+| max_pixels | Ảnh sau resize (server) | visual_tokens | latency_ms | peak_memory_mb | pred_box_norm1000 | IoU | box_survived | trace_id |
+|---:|---|---:|---:|---:|---|---:|---|---|
+| 100352 | 352×256 | 88 | 3401.6 | 2872.8 | [575, 388, 787, 486] | 0.4297 | False | 975e3126be6c45c4 |
+| 200704 | 512×384 | 192 | 4020.1 | 2901.3 | [570, 388, 750, 488] | 0.5110 | True | 0b3d38e0bca64990 |
+| 401408 | 704×544 | 374 | 3641.0 | 2950.5 | [82, 104, 897, 777] | 0.0173 | False | c38320ea994146ec |
+| 802816 | 1024×768 | 768 | 3934.7 | 3074.5 | [43, 103, 897, 780] | 0.0164 | False | 70de0fc4271d4510 |
+
+**Sweet spot = 200704** (max_pixels thấp nhất có IoU ≥ 0.5). Đây là cấu hình nhóm khuyến nghị cho loại ảnh hư hại nhỏ. Main và stress không gửi `max_pixels`, nên các prediction đó chạy ở mặc định của notebook (401408).
+
+Nhận xét:
+
+- **visual_tokens** tăng tuyến tính theo số pixel sau resize: đúng bằng `w × h / 1024` (88 = 352·256/1024, …, 768 = 1024·768/1024), khớp với patch 16 × merge 2 = ô 32×32 px cho mỗi token. Server resize mỗi chiều về bội số của 32.
+- **peak_memory_mb** chỉ tăng ≈ 7% (2873 → 3075 MB) khi số token tăng ≈ 8.7 lần, vì phần lớn VRAM là trọng số 4-bit của model; ở các mức này T4 không bị OOM, kể cả 802816.
+- **latency_ms** gần như không đổi (3.4–4.0 s) và không tăng đơn điệu theo token. Với vài trăm visual token, thời gian sinh token đầu ra và chi phí cố định của server chiếm phần lớn; phần encode ảnh chưa phải nút thắt.
+- **IoU không tăng theo budget.** Ở 100352 và 200704, model khoanh đúng cụm vết thủng (nhãn `"damage"` / `"visible damage"`), box chỉ hơi rộng sang phải nơi có thêm một vết móp nhẹ. Từ 401408 trở lên, model đổi hành vi và khoanh **gần như cả thùng carton** (nhãn `"visible damage on the package"`), IoU rơi xuống ≈ 0.02. Nhiều chi tiết hơn không giúp model định vị vết hư hại nhỏ mà khiến nó grounding ở mức vật thể.
+
+Hạn chế: mỗi mức chỉ chạy 1 lần trên 1 ảnh, nên ranh giới 0.43 / 0.51 quanh ngưỡng 0.5 có thể đổi khi chạy lại; sweet spot là minh hoạ, không phải cấu hình đã kiểm chứng. Tuy vậy, lỗi "khoanh cả vật thể" ở budget mặc định 401408 xuất hiện lại đúng ở ảnh `dmg_01` của tập main (mục 4).
 
 ## 4. Region IoU & Decision Accuracy
 
-TODO: bảng per-image (IoU, IoU@0.5, decision, gold, strict joint) cho damage / pod / invoice;
-báo riêng mIoU, IoU@0.5, Decision Accuracy và Strict Joint Pass (kèm 95% Wilson CI).
-Tuỳ chọn — bảng 2×2 (đếm số ảnh main), ô "decision đúng nhưng bằng chứng sai" là lỗi nguy hiểm nhất vì nhìn như đúng (TODO: thay tên ô bằng số ảnh, xoá chữ TODO khi điền):
+Nhóm chạy `run_lab.py main` trên 3 ảnh main ở budget mặc định của server (401408 → ảnh resize 544×704, 374 visual tokens). Cả 3 prediction hợp lệ theo schema, không ảnh nào bị `enforce_consistency` sửa (`consistency_fix = null`), và box dựng lại từ `raw_response` qua `converter.py` khớp hoàn toàn với `box_norm1000`.
+
+| image_id | category | trace_id | gold_box | pred_box | IoU | IoU@0.5 | decision | gold | strict joint |
+|---|---|---|---|---|---:|---|---|---|---|
+| dmg_01 | damage | 6a2c667b8b0b4b2d | [190, 0, 640, 445] | [0, 0, 638, 767] | 0.4067 | ✗ | APPROVE | APPROVE | ✗ |
+| inv_01 | invoice | 685dcbe6daf24594 | [280, 380, 655, 520] | [325, 360, 638, 487] | 0.5700 | ✓ | APPROVE | APPROVE | ✓ |
+| pod_01 | pod | 030dec06cea44726 | [522, 350, 658, 412] | [485, 327, 656, 407] | 0.5277 | ✓ | APPROVE | APPROVE | ✓ |
+
+| Metric | Kết quả (95% Wilson CI) |
+|---|---|
+| mIoU | 0.5015 |
+| IoU@0.5 | 2/3 = 0.67 (CI [0.21, 0.94]) |
+| Decision Accuracy | 3/3 = 1.00 (CI [0.44, 1.00]) |
+| Strict Joint Pass | 2/3 = 0.67 (CI [0.21, 0.94]) |
+
+Bảng 2×2 (số ảnh main):
+
 | | Box đúng (IoU ≥ 0.5) | Box sai (IoU < 0.5) |
 |---|---|---|
-| Decision đúng | strict pass | **đúng quyết định, sai bằng chứng** |
-| Decision sai | đúng chỗ, sai kết luận | sai cả hai |
+| Decision đúng | 2 (inv_01, pod_01) | **1 (dmg_01): đúng quyết định, sai bằng chứng** |
+| Decision sai | 0 | 0 |
+
+Phân tích:
+
+- **dmg_01 là ca nguy hiểm nhất:** quyết định APPROVE đúng, rationale hợp lý (*"visible creases and folds"*), nhưng box `[0, 0, 638, 767]` phủ gần nửa ảnh (≈ 49% diện tích) trong khi gold chỉ là góc trên bị móp (≈ 20%). Box pred chứa gần trọn gold box, nên đây là lỗi **khoanh quá rộng** chứ không phải khoanh sai chỗ: IoU thấp vì union lớn. Đây đúng là kiểu lỗi đã thấy ở sweep (mục 3): ở budget 401408 model chuyển sang khoanh cả vật thể. Nếu chỉ chấm decision, ca này trông như đúng hoàn toàn.
+- **inv_01 và pod_01** khoanh đúng vùng bằng chứng (dòng TOTAL, chữ ký), lệch biên nhẹ nên IoU chỉ 0.53–0.57, vẫn sát ngưỡng 0.5.
+- **Giới hạn:** cả 3 gold main đều là APPROVE, nên Decision Accuracy 3/3 chưa cho thấy model biết REJECT trên tập main; CI của mọi tỉ lệ với N=3 rất rộng (ví dụ 2/3 → [0.21, 0.94]), chỉ mang tính minh hoạ.
+- Latency main 6.3–7.7 s/ảnh, cao hơn sweep (3.4–4.0 s) vì đầu ra main là JSON có `rationale` dài hơn.
 
 ## 5. Correct Abstention
 
@@ -117,13 +154,31 @@ Không suy false abstain trên ảnh sạch từ tập chỉ gồm ảnh lỗi/i
 
 ## 7. Handwriting Case
 
-TODO: chọn 1 ca liên quan chữ viết tay và GHI RÕ image_id cùng trace_id của nó (vd `inv_01`; ảnh này phải có
-has_handwriting=true trong gold.jsonl). Đính kèm overlay `overlays/<image_id>.png` (vd `![](overlays/inv_01.png)`);
-TA sẽ đối chiếu với overlay do script chấm tự vẽ. Mô tả bằng lời: gold box ở đâu, pred box ở đâu, model đọc ra gì.
-Phân tích nguyên nhân gốc: lỗi độ phân giải / lỗi ngôn ngữ (đọc sai) / lỗi grounding (khoanh lệch), có bằng chứng
-(raw_response, thử lại với max_pixels cao hơn, crop...). Nếu các ca đã kiểm tra đều thành công, báo cáo trung thực
-kết quả và giới hạn mẫu thử; không tạo hoặc bịa lỗi. Phân tích ca thành công có bằng chứng vẫn đáp ứng mục này.
-Main không có cờ `max_pixels`; dùng bảng sweep và `raw_response`, không sửa CLI để chạy lại.
+- **image_id:** `inv_01` (`has_handwriting=true`, category invoice)
+- **trace_id:** `685dcbe6daf24594`
+- **Claim:** *"Customer requests reimbursement of 530,000 VND. Verify the visible TOTAL amount field, not a calculated sum of line items."*
+
+![](overlays/inv_01.png)
+
+**Ảnh:** hoá đơn viết tay bằng bút bi xanh, chụp nghiêng khoảng 30° trên nền gạch, có vùng bóng đổ cắt chéo tờ giấy. Dòng tổng ghi tay `TOTAL: 530000 VND`, phía trên là hai dòng mục hàng `500000 VND` và `30000 VND`.
+
+**Kết quả:** model trả về (`raw_response`):
+
+```json
+{"bbox_2d": [325, 360, 638, 487], "rationale": "The invoice clearly shows 'TOTAL: 530000 VND' in the TOTAL amount field.", "decision": "APPROVE", "abstain": false, "abstain_reason": null}
+```
+
+- **Đọc chữ:** model đọc đúng số tiền viết tay `530000 VND`, khớp claim 530,000 VND, và nói rõ lấy từ trường TOTAL chứ không tự cộng các dòng mục hàng → decision APPROVE đúng gold.
+- **Khoanh vùng:** gold box `[280, 380, 655, 520]` (khung xanh) bao cả dòng TOTAL và một phần dòng *Payment Status* bên dưới; pred box `[325, 360, 638, 487]` (khung đỏ) nằm gọn quanh dòng `TOTAL: 530000 VND`, cao hơn gold 20 đơn vị ở cạnh trên và hụt 33 đơn vị ở cạnh dưới. IoU = 0.570 → qua IoU@0.5, strict joint pass.
+
+**Kết luận: ca này thành công**, model không đọc sai và không khoanh lệch vùng bằng chứng. Nhóm không tạo hay suy diễn thêm lỗi.
+
+**Rủi ro còn lại (vì sao thành công này chưa chắc chắn):**
+
+1. **Grounding sát ngưỡng:** IoU 0.57 chỉ hơn ngưỡng 0.07. Dòng chữ chạy chéo nên mọi box thẳng trục đều chứa nhiều nền trắng, và lệch vài chục đơn vị ở một cạnh là đủ rớt dưới 0.5. Phần IoU bị mất chủ yếu do khác biệt quy ước biên: gold khoanh rộng hơn xuống dưới, pred khoanh sát chữ hơn.
+2. **Độ phân giải:** ca này chạy ở budget mặc định 401408 (ảnh xử lý 544×704, 374 visual tokens). Main không có cờ `max_pixels` nên nhóm không đo được `inv_01` ở budget khác. Bảng sweep (mục 3) cho thấy trên ảnh hư hại, đổi budget làm box đổi hẳn hành vi, nên không thể giả định kết quả đọc chữ viết tay giữ nguyên ở budget thấp hơn như sweet spot 200704.
+3. **Ngôn ngữ / dữ liệu dễ:** chữ viết tay ở đây là chữ số và tiếng Anh in hoa, nét rõ, số tiền trùng với tổng các dòng (500000 + 30000). Một hoá đơn tiếng Việt có dấu, chữ viết liền hoặc TOTAL lệch tổng các dòng sẽ khó hơn và chưa được kiểm tra.
+4. **Mẫu nhỏ:** chỉ một lần chạy trên một ảnh. Ca chữ viết tay còn lại trong main (`pod_01`, chữ ký) cũng qua với IoU 0.528, nhưng hai ca thành công không đủ kết luận model đọc chữ viết tay ổn định.
 
 ## 8. Kết luận & hạn chế
 
